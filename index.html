@@ -77,7 +77,59 @@ body{padding-bottom:86px}
 header{padding:30px 18px 24px}
 @media(min-width:760px){.tabbar{left:50%;right:auto;transform:translateX(-50%);bottom:14px;border:1px solid #22c55e66;border-radius:18px;width:min(720px,94vw)}.tabbar button{font-size:13px}}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:99;background:#0f3d24;color:#eafff1;border:1px solid #2ee06f;border-radius:14px;padding:14px 16px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.45);display:none;text-align:center}.toast.on{display:block}.actionstatus{min-height:1.4em;font-weight:700;color:#7dffab}
-</style></head><body>
+</style><style id="responsivo-mapas">
+/* Responsivo Mapas de Placas Eletronicas - 360px / 768px / desktop */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{max-width:100%;overflow-x:clip}
+body{overflow-wrap:break-word}
+img,svg,video,canvas,iframe{max-width:100%;height:auto}
+figure{max-width:100%}
+figcaption,small,p,li,td,th{overflow-wrap:break-word}
+pre,code{white-space:pre-wrap;overflow-wrap:anywhere}
+h1{font-size:clamp(1.35rem,5vw,2.2rem);line-height:1.2}
+h2{font-size:clamp(1.1rem,3.5vw,1.5rem)}
+.grid,.figs,.par,.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.benefits,.steps,.locktiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.tbl,.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.fluxo,.flow{max-width:100%}
+.fchain{max-width:min(100%,640px)}
+.fbox,.box,.dec,.passo,.decisao{max-width:100%;overflow-wrap:break-word}
+button,input,select,textarea{max-width:100%;font:inherit}
+button{min-height:44px}
+input,select,textarea{font-size:16px}
+.row,.linha,.board,.pedido,.entrega,.salva{flex-wrap:wrap}
+.row>*,.linha>*{min-width:0}
+.qrbox{max-width:100%}
+.qrbox svg{max-width:min(100%,260px);height:auto}
+.msg{overflow-wrap:break-word}
+.msg img{max-width:min(100%,220px)}
+@media(max-width:768px){
+  body{padding-left:10px;padding-right:10px}
+  main,.wrap{max-width:100%;padding-left:6px;padding-right:6px}
+  .card,.fluxo,.flow,.avancado,.adv{padding:12px}
+  table{display:block;width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tbl table,.tw table{display:table}
+  th,td{font-size:.88rem;padding:6px}
+  .fbranch,.ramos,.yn{grid-template-columns:1fr}
+  .nums{grid-template-columns:repeat(2,1fr)}
+  .comp{grid-template-columns:1fr auto}
+  .comp input:nth-child(2){grid-column:1/-1}
+  .pedido img.mini-foto,.pedido .sem-foto{width:100%;max-width:320px;height:auto;min-height:110px}
+  .pedido .info,.entrega .info,.cliente .info,.salva .info{min-width:0;flex:1 1 100%}
+  .board{align-items:flex-start}
+  .interest{flex:none}
+  .tabbar button{min-width:0;padding:6px 1px;font-size:10.5px;overflow-wrap:break-word}
+  .chat{height:min(330px,55vh)}
+  header{padding:24px 12px 20px}
+  .hero-emoji{font-size:34px;letter-spacing:4px}
+}
+@media(min-width:769px) and (max-width:1100px){
+  main,.wrap{max-width:100%}
+  .grid,.figs,.par,.grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+}
+</style>
+</head><body>
 <header>
 <div class="hero-emoji">🗺️</div>
 <h1>Mapas de <span>Placas Eletrônicas</span></h1>
