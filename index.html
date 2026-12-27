@@ -650,7 +650,7 @@ renderBoards();
 /* ===== Ordem de serviço em PDF (gerado no aparelho) ===== */
 /* Acesso ao gerador de ordem de serviço: somente hashes SHA-256 de
    "mapas-os-v1|<e-mail>|<codigo>" ficam na página — nenhum código válido em texto puro. */
-const OS_ACCESS_HASHES=[];
+const OS_ACCESS_HASHES=['f3968c64f54f1f90043a4c777a7f14443713261bbbf98f370a5e4c3ef22b7acc'];
 const OS_ACCESS_KEY='mapas-os-acesso-v1';
 let osUnlocked=false,osProfileLoaded=false;
 function osNormalizeCode(v){return String(v||'').trim().toUpperCase().replace(/\s+/g,'')}
