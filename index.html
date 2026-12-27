@@ -76,6 +76,7 @@ body{padding-bottom:86px}
 .tabbar button.on{background:#166534;color:#fff;box-shadow:inset 0 0 0 1px #4ade80}
 header{padding:30px 18px 24px}
 @media(min-width:760px){.tabbar{left:50%;right:auto;transform:translateX(-50%);bottom:14px;border:1px solid #22c55e66;border-radius:18px;width:min(720px,94vw)}.tabbar button{font-size:13px}}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:99;background:#0f3d24;color:#eafff1;border:1px solid #2ee06f;border-radius:14px;padding:14px 16px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.45);display:none;text-align:center}.toast.on{display:block}.actionstatus{min-height:1.4em;font-weight:700;color:#7dffab}
 </style></head><body>
 <header>
 <div class="hero-emoji">🗺️</div>
@@ -116,7 +117,7 @@ header{padding:30px 18px 24px}
 <input id="boardSearch" placeholder="Buscar placa (ex.: H81, notebook, micro-ondas, fonte, TV, inverter...)" oninput="searchBoards()">
 <div id="boardList"></div>
 <p><small class="note" id="interestCount">Nenhuma placa marcada ainda.</small></p>
-<div class="row"><input id="boardRequest" placeholder="Pedir uma placa (modelo exato)"><button style="width:auto" onclick="requestBoard()">Pedir placa</button></div>
+<div class="row"><input id="boardRequest" placeholder="Pedir uma placa (modelo exato)"><button id="boardRequestBtn" style="width:auto" onclick="requestBoard()">Pedir placa</button></div><p id="boardStatus" class="actionstatus" role="status" aria-live="polite"></p>
 </section>
 </div>
 <div class="tabpanel" id="tab-planos" role="tabpanel">
@@ -211,7 +212,7 @@ header{padding:30px 18px 24px}
 <div class="identity" id="chatIdentity2"></div>
 <div class="chat" id="chat2"></div>
 <textarea id="msg2" rows="2" placeholder="Pergunte sobre as fichas, os planos ou uma placa..."></textarea>
-<button onclick="ask()">Perguntar</button></section>
+<button onclick="ask()">Perguntar</button><p id="askStatus" class="actionstatus" role="status" aria-live="polite"></p></section>
 <section class="card" id="faq"><h2>Perguntas frequentes</h2>
 <details><summary>Como pago?</summary><p>Pix, pelo QR do plano ou pelo copia e cola. O valor já vai preenchido — confira o nome do recebedor antes de confirmar.</p></details>
 <details><summary>Quando libera?</summary><p>Após o envio do comprovante no chat e a conferência do pagamento, o acesso ao material completo é entregue ao comprador.</p></details>
@@ -257,6 +258,7 @@ header{padding:30px 18px 24px}
 <p id="accountStatus" role="status"></p></section>
 </div>
 </main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <nav class="tabbar" aria-label="Navegação principal">
 <button type="button" data-tab="inicio" onclick="showTab('inicio')"><span class="tic">🏠</span>Início</button>
 <button type="button" data-tab="placas" onclick="showTab('placas')"><span class="tic">🗺️</span>Placas</button>
@@ -273,13 +275,14 @@ const CLIENT_KEY='mapas-cliente',ORDERS_KEY='mapas-pedidos';
 function getClient(){try{const c=JSON.parse(localStorage.getItem(CLIENT_KEY)||'null');return c&&c.name&&c.email&&c.code?c:null}catch(e){return null}}
 function setClient(c){try{localStorage.setItem(CLIENT_KEY,JSON.stringify(c))}catch(e){}}
 function genCode(){const chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';const a=new Uint32Array(6);(window.crypto||{}).getRandomValues?crypto.getRandomValues(a):a.forEach((_,i)=>a[i]=Math.random()*1e9);for(let i=0;i<6;i++)s+=chars[a[i]%chars.length];return 'MAPA-'+s}
-function requireClient(what){if(getClient())return true;alert('Antes de '+what+', faça seu cadastro rápido — leva 30 segundos.');const s=document.getElementById('accountStatus');s.textContent='Faça seu cadastro rápido aqui em cima pra continuar — leva 30 segundos.';showTab('conta');setTimeout(()=>document.getElementById('regName').focus(),150);return false}
+let _toastTimer=null;function toast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('on');clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>t.classList.remove('on'),6000)}
+function requireClient(what){if(getClient())return true;showTab('conta');const s=document.getElementById('accountStatus');if(s)s.textContent='⚠️ Antes de '+what+', faça seu cadastro rápido aqui — leva 30 segundos. Depois volte e toque de novo.';toast('⚠️ Faça seu cadastro rápido pra continuar — leva 30 segundos.');setTimeout(()=>{const r=document.getElementById('regName');if(r)r.focus()},150);return false}
 function registerClient(){const name=document.getElementById('regName').value.trim(),email=document.getElementById('regEmail').value.trim().toLowerCase(),city=document.getElementById('regCity').value.trim(),uf=document.getElementById('regUF').value,codeIn=document.getElementById('regCode').value.trim().toUpperCase();
 const bad=!name||name.length<2?'regName':!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?'regEmail':!city?'regCity':!uf?'regUF':(codeIn&&!/^MAPA-[A-Z0-9]{6}$/.test(codeIn))?'regCode':'';
 if(bad){alert(bad==='regCode'?'Confira o código de acesso: ele é no formato MAPA-XXXXXX. Se ainda não tem código, deixe esse campo vazio.':'Preencha nome, um e-mail válido e cidade/UF pra concluir o cadastro.');document.getElementById(bad).focus();return}
 const c={name:name,email:email,city:city,uf:uf,code:codeIn||genCode()};setClient(c);renderAccount();
-document.getElementById('accountStatus').textContent=codeIn?'Pronto, '+name.split(' ')[0]+'! Cadastro salvo neste aparelho com o seu código '+c.code+'.':'Pronto, '+name.split(' ')[0]+'! Seu código de acesso é '+c.code+' — guarde pra voltar depois.'}
-function copyCode(){const c=getClient();if(!c)return;if(navigator.clipboard)navigator.clipboard.writeText(c.code);alert('Código de acesso copiado: '+c.code)}
+toast('✅ Cadastro salvo neste aparelho.');document.getElementById('accountStatus').textContent=codeIn?'Pronto, '+name.split(' ')[0]+'! Cadastro salvo neste aparelho com o seu código '+c.code+'.':'Pronto, '+name.split(' ')[0]+'! Seu código de acesso é '+c.code+' — guarde pra voltar depois.'}
+function copyCode(){const c=getClient();if(!c){toast('⚠️ Faça o cadastro primeiro.');return}if(navigator.clipboard)navigator.clipboard.writeText(c.code);toast('✅ Código de acesso copiado: '+c.code)}
 function logoutClient(){try{localStorage.removeItem(CLIENT_KEY)}catch(e){}renderAccount();document.getElementById('accountStatus').textContent='Você saiu deste aparelho. Pra voltar, cadastre-se de novo informando seu e-mail e seu código de acesso.';showTab('conta')}
 function getOrders(){try{return JSON.parse(localStorage.getItem(ORDERS_KEY)||'[]')}catch(e){return[]}}
 function recordOrder(o){const list=getOrders();list.unshift(o);try{localStorage.setItem(ORDERS_KEY,JSON.stringify(list.slice(0,50)))}catch(e){}renderOrders()}
@@ -291,7 +294,7 @@ const s=document.createElement('small');s.textContent=[o.type,o.symptom,o.file?(
 function renderAccount(){const c=getClient();
 document.getElementById('accountGuest').classList.toggle('hidden',!!c);
 document.getElementById('accountArea').classList.toggle('hidden',!c);
-document.getElementById('menuAccount').textContent=c?'Minha conta':'Cadastro / Minha conta';
+const _ma=document.getElementById('menuAccount');if(_ma)_ma.textContent=c?'Minha conta':'Cadastro / Minha conta';
 const idText=c?('Você está falando como '+c.name+' ('+c.email+') — código '+c.code):'Você ainda não fez o cadastro. Cadastre-se em 30 segundos pra falar no chat e receber seu mapa.';
 document.getElementById('chatIdentity1').textContent=idText;document.getElementById('chatIdentity2').textContent=idText;
 if(c){document.getElementById('accountHello').textContent='Olá, '+c.name.split(' ')[0]+'! 👋';
@@ -301,9 +304,8 @@ document.getElementById('accountCode').textContent=c.code;
 document.getElementById('orderName').value=c.name;document.getElementById('orderEmail').value=c.email;
 document.getElementById('name').value=c.name;document.getElementById('receiptEmail').value=c.email;
 renderOrders()}}
-function copyText(id,ok){if(!requireClient('comprar'))return;const el=document.getElementById(id);el.select();
-if(navigator.clipboard)navigator.clipboard.writeText(el.value);else document.execCommand('copy');
-alert(ok)}
+async function copyText(id,ok){if(!requireClient('comprar'))return;const el=document.getElementById(id);el.select();el.setSelectionRange&&el.setSelectionRange(0,el.value.length);
+try{if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(el.value);else if(!document.execCommand('copy'))throw new Error('copy');toast('✅ '+ok)}catch(e){toast('⚠️ Não consegui copiar sozinho — o texto está selecionado, toque e segure pra copiar.')}}
 function add(id,text,who,img){const c=document.getElementById(id),d=document.createElement('div');d.className='msg '+who;
 const cli=who==='me'?getClient():null;if(cli){const w=document.createElement('div');w.className='msgwho';w.textContent=cli.name;d.appendChild(w)}
 if(img){const i=document.createElement('img');i.src=img;d.appendChild(i)}const s=document.createElement('div');s.textContent=text;d.appendChild(s);
@@ -389,7 +391,7 @@ function clientHeader(c){return 'Cliente: '+c.name+' <'+c.email+'> código '+c.c
 
 function save(){try{localStorage.setItem('loja-mapas',JSON.stringify({c1:chat1.innerHTML,c2:chat2.innerHTML}))}catch(e){}}
 async function sendReceipt(){if(!requireClient('enviar o comprovante'))return;const c=getClient(),v=document.getElementById('val').value.trim(),m=document.getElementById('msg1').value.trim(),f=document.getElementById('file').files[0];
-if(!v&&!m&&!f){alert('Informe o valor pago e anexe a foto do comprovante.');return}
+if(!v&&!m&&!f){document.getElementById('status').textContent='⚠️ Informe o valor pago e anexe a foto do comprovante.';toast('⚠️ Informe o valor pago e anexe a foto do comprovante.');return}
 let anexo='';
 if(f){try{anexo=await shrinkImage(f)}catch(e){alert('Não consegui ler essa imagem. Tente outra foto do comprovante.');return}
 if(anexo.length>120000){alert('A foto ficou grande demais pro chat. Tire uma foto mais de perto do comprovante ou reduza a imagem e tente de novo.');return}}
@@ -397,7 +399,7 @@ const text=clientHeader(c)+'Comprovante de pagamento'+(v?'\nValor pago: R$ '+v:'
 add('chat1',(m||'Comprovante enviado.')+(v?' (R$ '+v+')':''),'me',anexo||undefined);
 document.getElementById('status').textContent='Enviando pelo chat seguro...';
 const ok=await nostrSend(text,'comprovante');
-document.getElementById('status').textContent=ok?('Comprovante recebido, '+c.name.split(' ')[0]+'. Aguardando conferência do pagamento — avisaremos por aqui.'):'Não consegui enviar agora. Confira sua internet e tente de novo.';
+document.getElementById('status').textContent=ok?('✅ Comprovante recebido, '+c.name.split(' ')[0]+'. Aguardando conferência do pagamento — avisaremos por aqui.'):'⚠️ Não consegui enviar agora. Confira sua internet e tente de novo.';toast(document.getElementById('status').textContent);
 document.getElementById('msg1').value=''}
 let orderImageData='';
 function previewOrderFile(input){const f=input.files[0],box=document.getElementById('orderPreview'),img=document.getElementById('orderPreviewImg'),label=document.getElementById('orderFileName');orderImageData='';
@@ -407,7 +409,7 @@ if(f.type.indexOf('image/')===0){const r=new FileReader();r.onload=()=>{orderIma
 else{img.removeAttribute('src');img.classList.add('hidden');label.textContent='Arquivo anexado: '+f.name+' (a prévia aparece para imagens; o nome do arquivo vai junto no chat)'}}
 function sendCustomOrder(){if(!requireClient('pedir um mapa'))return;const c=getClient(),n=c.name,email=c.email,model=document.getElementById('orderModel').value.trim(),type=document.getElementById('orderType').value,symptom=document.getElementById('orderSymptom').value.trim(),f=document.getElementById('orderFile').files[0];
 const missing=!n?'orderName':!model?'orderModel':!type?'orderType':!symptom?'orderSymptom':'';
-if(missing){alert('Preencha nome, modelo da placa, tipo de placa e defeito/sintoma para enviar o pedido.');document.getElementById(missing).focus();return}
+if(missing){document.getElementById('orderStatus').textContent='⚠️ Preencha modelo da placa, tipo de placa e defeito/sintoma para enviar o pedido.';toast('⚠️ Faltou preencher o pedido — confira os campos.');document.getElementById(missing).focus();return}
 const text='Pedido de mapa detalhado da minha placa\nNome: '+n+'\nE-mail: '+email+'\nCódigo de acesso: '+c.code+'\nCidade/UF: '+c.city+'/'+c.uf+'\nModelo da placa: '+model+'\nTipo de placa: '+type+'\nDefeito/sintoma: '+symptom+(f?'\nFoto/esquema anexado: '+f.name:'\nFoto/esquema: não anexado neste envio');
 const dispatch=async img=>{recordOrder({email:email,model:model,type:type,symptom:symptom,file:f?f.name:'',date:new Date().toISOString()});add('chat2',text,'me',img||undefined);
 let anexo='';
@@ -415,12 +417,15 @@ if(img){try{anexo=await shrinkImage(f)}catch(e){anexo=''}}
 if(anexo&&anexo.length>120000){document.getElementById('orderStatus').textContent='A foto ficou grande demais pro chat. Envie uma foto menor ou mais de perto da placa.';return}
 document.getElementById('orderStatus').textContent='Enviando pedido pelo chat seguro...';
 const ok=await nostrSend(clientHeader(c)+text+(anexo?'\n[anexo-imagem '+anexo+']':''),'pedido');
-document.getElementById('orderStatus').textContent=ok?'Pedido enviado! Aguarde a confirmação se dá pra fazer e o valor — respondemos no chat abaixo. Não pague antes dessa confirmação. O mapa inclui até 3 perguntas de acompanhamento pelo chat sobre essa placa.':'Não consegui enviar agora. Confira sua internet e tente de novo.';
-document.getElementById('suporte').scrollIntoView({behavior:'smooth'})};
+document.getElementById('orderStatus').textContent=ok?'✅ Pedido enviado! Aguarde a confirmação se dá pra fazer e o valor — respondemos no chat da aba Suporte. Não pague antes dessa confirmação. O mapa inclui até 3 perguntas de acompanhamento pelo chat sobre essa placa.':'⚠️ Não consegui enviar agora. Confira sua internet e tente de novo.';toast(ok?'✅ Pedido de mapa enviado!':'⚠️ Não consegui enviar — tente de novo.');if(ok)showTab('suporte')};
 if(f&&f.type.indexOf('image/')===0&&!orderImageData){const r=new FileReader();r.onload=()=>{orderImageData=r.result;dispatch(r.result)};r.readAsDataURL(f)}
 else dispatch(orderImageData)}
-async function ask(){if(!requireClient('falar no chat'))return;const c=getClient(),q=document.getElementById('msg2').value.trim();if(!q)return;add('chat2',q,'me');document.getElementById('msg2').value='';
+async function ask(){if(!requireClient('falar no chat'))return;const c=getClient(),q=document.getElementById('msg2').value.trim(),st=document.getElementById('askStatus');
+if(!q){if(st)st.textContent='⚠️ Escreva sua dúvida antes de tocar em Perguntar.';toast('⚠️ Escreva sua dúvida primeiro.');document.getElementById('msg2').focus();return}
+add('chat2',q,'me');document.getElementById('msg2').value='';if(st)st.textContent='Enviando pelo chat seguro...';
 const ok=await nostrSend(clientHeader(c)+'Dúvida: '+q,'suporte');
+if(st)st.textContent=ok?'✅ Dúvida enviada! Respondemos por aqui no chat.':'⚠️ Não consegui enviar agora. Confira sua internet e tente de novo.';
+toast(ok?'✅ Dúvida enviada!':'⚠️ Não consegui enviar — tente de novo.');
 if(!ok)add('chat2','Não consegui enviar agora. Confira sua internet e tente de novo.','bot')}
 try{const s=JSON.parse(localStorage.getItem('loja-mapas')||'null');
 if(s){chat1.innerHTML=s.c1||'';chat2.innerHTML=s.c2||'';}}catch(e){}
@@ -458,9 +463,19 @@ document.getElementById('boardList').innerHTML=BOARDS.filter(b=>(boardCat==='tod
 document.getElementById('interestCount').textContent=marked.size?marked.size+' placa(s) marcada(s): '+[...marked].join(', '):'Nenhuma placa marcada ainda.'}
 function filterBoards(c,el){boardCat=c;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));el.classList.add('on');renderBoards()}
 function searchBoards(){renderBoards()}
-function toggleInterest(n){marked.has(n)?marked.delete(n):marked.add(n);renderBoards()}
-function requestBoard(){if(!requireClient('pedir uma placa'))return;const v=document.getElementById('boardRequest').value.trim();if(!v){alert('Escreva o modelo da placa.');return}
-document.getElementById('msg2').value='Quero pedir a placa: '+v;document.getElementById('msg2').scrollIntoView({behavior:'smooth'});document.getElementById('msg2').focus()}
+function toggleInterest(n){const on=!marked.has(n);on?marked.add(n):marked.delete(n);renderBoards();toast(on?'✅ Interesse marcado: '+n:'Interesse removido: '+n)}
+async function requestBoard(){const st=document.getElementById('boardStatus'),btn=document.getElementById('boardRequestBtn');
+const v=document.getElementById('boardRequest').value.trim();
+if(!v){if(st)st.textContent='⚠️ Escreva o modelo da placa antes de tocar em Pedir placa.';toast('⚠️ Escreva o modelo da placa primeiro.');document.getElementById('boardRequest').focus();return}
+if(!requireClient('pedir uma placa')){if(st)st.textContent='⚠️ Faça o cadastro rápido na aba Conta e depois toque em Pedir placa de novo — o modelo fica guardado aqui.';return}
+const c=getClient();if(btn){btn.disabled=true;btn.textContent='Enviando...'}
+if(st)st.textContent='Enviando pedido pelo chat seguro...';
+try{const ok=await nostrSend(clientHeader(c)+'Pedido de placa do catálogo: '+v,'pedido');
+if(ok){add('chat2','Quero pedir a placa: '+v,'me');document.getElementById('boardRequest').value='';
+if(st)st.textContent='✅ Pedido enviado: '+v+'. Respondemos no chat da aba Suporte.';toast('✅ Pedido enviado: '+v)}
+else{if(st)st.textContent='⚠️ Não consegui enviar agora. Confira sua internet e toque em Pedir placa de novo.';toast('⚠️ Não consegui enviar — tente de novo.')}}
+catch(e){if(st)st.textContent='⚠️ Não consegui enviar agora. Confira sua internet e toque em Pedir placa de novo.';toast('⚠️ Não consegui enviar — tente de novo.')}
+finally{if(btn){btn.disabled=false;btn.textContent='Pedir placa'}}}
 renderAccount();
 renderBoards();
 
