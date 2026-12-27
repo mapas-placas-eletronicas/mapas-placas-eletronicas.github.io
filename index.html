@@ -25,7 +25,14 @@ img{width:100%;border-radius:14px;display:block}
 button{background:linear-gradient(180deg,#4ade80,#22c55e);color:#052e16;border:0;border-radius:12px;padding:13px 16px;font-weight:800;cursor:pointer;width:100%;font-size:15px}
 button.alt{background:linear-gradient(180deg,#fbbf24,#f59e0b)}
 button:active{transform:scale(.99)}
-input,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #2f6b42;background:#07130c;color:#fff;margin:6px 0;font-size:14px}
+input,textarea,select{width:100%;padding:12px;border-radius:12px;border:1px solid #2f6b42;background:#07130c;color:#fff;margin:6px 0;font-size:14px}
+nav.menu{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:20px auto 0;max-width:820px}
+nav.menu a{background:#052e16cc;color:#dcfce7;text-decoration:none;font-weight:700;font-size:14px;padding:9px 14px;border:1px solid #4ade8066;border-radius:999px}
+nav.menu a:hover,nav.menu a:focus{background:#166534}
+label.field{display:block;font-weight:700;margin-top:12px}
+.filelabel{display:block;background:#14532d;border-radius:12px;padding:12px;text-align:center;cursor:pointer;font-weight:700;margin:6px 0}
+.order-preview{margin:10px 0}.order-preview img{width:auto;max-width:100%;max-height:280px;object-fit:contain;margin:auto}
+.order-note{background:#0b1c11;border:1px solid #f59e0b66;border-radius:14px;padding:14px 16px;margin:16px 0}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .step{background:#0b1c11;border-radius:14px;padding:16px;border:1px solid #1f4d2e}
 .step .n{font-size:30px}
@@ -56,6 +63,13 @@ small.note{color:#a7c4ae}
 <h1>Mapas de <span>Placas Eletrônicas</span></h1>
 <p class="sub">Fichas visuais de <b>placas eletrônicas em geral</b> — desktop, notebook, micro-ondas, fonte, TV/monitor e ar-condicionado — com foto real da bancada, recorte ampliado de cada setor, defeito típico e o que testar primeiro.</p>
 <span class="badge">Novas fichas toda semana</span>
+<nav class="menu" aria-label="Menu da página">
+<a href="#placas">Placas incluídas</a>
+<a href="#planos">Planos</a>
+<a href="#pedir-mapa">Pedir mapa detalhado da sua placa</a>
+<a href="#suporte">Suporte</a>
+<a href="#faq">Perguntas frequentes</a>
+</nav>
 </header>
 <main>
 
@@ -92,7 +106,7 @@ small.note{color:#a7c4ae}
 <div class="row"><input id="boardRequest" placeholder="Pedir uma placa (modelo exato)"><button style="width:auto" onclick="requestBoard()">Pedir placa</button></div>
 </section>
 
-<section class="card"><h2>Planos — pagamento com Pix</h2>
+<section class="card" id="planos"><h2>Planos — pagamento com Pix</h2>
 <div class="grid">
 <div class="plan"><h3>Básico</h3><div class="price">R$ 19,90</div>
 <p>Fichas disponíveis no catálogo acima + checklist de diagnóstico e ordem de serviço.</p>
@@ -122,6 +136,40 @@ small.note{color:#a7c4ae}
 <div class="step"><div class="n">4</div><b>Receba o acesso</b><p>Após a conferência do pagamento, o acesso ao material é entregue a você.</p></div>
 </div></section>
 
+<section class="card" id="pedir-mapa"><h2>Pedir mapa detalhado da sua placa</h2>
+<p>Sua placa não está no catálogo, ou você quer um mapa feito para o modelo que está na sua bancada? Envie os dados abaixo e peça um <b>mapa detalhado da sua placa</b>, com os setores identificados e orientação pelo defeito que você informar.</p>
+<p><b>Sem preço fechado aqui na página:</b> o valor é confirmado no chat antes do pagamento. Não pague antes de receber essa confirmação.</p>
+<div class="steps">
+<div class="step"><div class="n">1</div><b>Envie a placa</b><p>Envie a foto ou o esquema da placa pelo chat, usando o formulário abaixo.</p></div>
+<div class="step"><div class="n">2</div><b>Receba a confirmação</b><p>Você recebe a confirmação se dá pra fazer e o valor do mapa.</p></div>
+<div class="step"><div class="n">3</div><b>Pague com Pix</b><p>Depois da confirmação, pague com Pix e envie o comprovante pelo chat.</p></div>
+<div class="step"><div class="n">4</div><b>Receba o mapa</b><p>Após a conferência do pagamento, receba o mapa detalhado da sua placa.</p></div>
+</div>
+<div class="order-note"><b>Perguntas incluídas:</b> o mapa inclui até <b>3 perguntas de acompanhamento pelo chat</b> sobre aquela placa. Dúvidas além dessas 3 perguntas, ou sobre outra placa, são um novo pedido.</div>
+<label class="field" for="orderName">Seu nome</label>
+<input id="orderName" placeholder="Seu nome completo" autocomplete="name">
+<label class="field" for="orderModel">Modelo da placa</label>
+<input id="orderModel" placeholder="Ex.: modelo impresso na placa">
+<label class="field" for="orderType">Tipo de placa</label>
+<select id="orderType">
+<option value="">Selecione o tipo de placa</option>
+<option>Desktop</option>
+<option>Notebook</option>
+<option>Micro-ondas</option>
+<option>Fonte/TV</option>
+<option>Inverter</option>
+<option>Outro</option>
+</select>
+<label class="field" for="orderSymptom">Defeito ou sintoma</label>
+<textarea id="orderSymptom" rows="3" placeholder="Descreva o defeito: o que a placa faz ou deixa de fazer"></textarea>
+<label class="field">Foto ou esquema da placa</label>
+<label class="filelabel">Anexar foto ou esquema
+<input id="orderFile" type="file" accept="image/*,application/pdf" class="hidden" onchange="previewOrderFile(this)"></label>
+<div class="order-preview hidden" id="orderPreview"><img id="orderPreviewImg" alt="Prévia da foto ou esquema anexado"><p><small class="note" id="orderFileName"></small></p></div>
+<button onclick="sendCustomOrder()">Enviar pedido pelo chat</button>
+<p><small class="note">Ao enviar, os dados preenchidos e a foto anexada caem no chat de suporte desta página. Aguarde a confirmação se dá pra fazer e o valor — confirmado no chat antes do pagamento.</small></p>
+<p id="orderStatus" role="status"></p></section>
+
 <section class="card"><h2>Envie o comprovante</h2><p><small class="note">Chat seguro via Nostr — fale com o suporte por aqui.</small></p>
 <div class="chat" id="chat1"></div>
 <input id="name" placeholder="Seu nome completo">
@@ -141,17 +189,19 @@ small.note{color:#a7c4ae}
 </div>
 <p>Conteúdo exclusivo para compradores. O material completo não fica exposto nesta página pública: após o pagamento via Pix e a conferência do comprovante enviado no chat, o acesso é entregue diretamente ao comprador.</p></section>
 
-<section class="card"><h2>Suporte de dúvidas</h2><p><small class="note">Todas as dúvidas e contatos são atendidos neste chat seguro via Nostr.</small></p>
+<section class="card" id="suporte"><h2>Suporte de dúvidas</h2><p><small class="note">Todas as dúvidas e contatos são atendidos neste chat seguro via Nostr.</small></p>
 <div class="chat" id="chat2"></div>
 <textarea id="msg2" rows="2" placeholder="Pergunte sobre as fichas, os planos ou uma placa..."></textarea>
 <button onclick="ask()">Perguntar</button></section>
 
-<section class="card"><h2>Perguntas frequentes</h2>
+<section class="card" id="faq"><h2>Perguntas frequentes</h2>
 <details><summary>Como pago?</summary><p>Pix, pelo QR do plano ou pelo copia e cola. O valor já vai preenchido — confira o nome do recebedor antes de confirmar.</p></details>
 <details><summary>Quando libera?</summary><p>Após o envio do comprovante no chat e a conferência do pagamento, o acesso ao material completo é entregue ao comprador.</p></details>
 <details><summary>Preciso de aplicativo?</summary><p>Não. Abre no celular ou no computador, e dá pra imprimir em A4.</p></details>
 <details><summary>E as placas novas?</summary><p>Toda semana entram fichas novas no catálogo. No Premium, você recebe as atualizações sem pagar de novo.</p></details>
 <details><summary>E se eu tiver dúvida na bancada?</summary><p>Use o suporte de dúvidas desta página, no chat seguro via Nostr.</p></details>
+<details><summary>Posso pedir um mapa detalhado da minha placa?</summary><p>Sim. Na seção “Pedir mapa detalhado da sua placa”, envie a foto ou o esquema pelo chat. Você recebe a confirmação se dá pra fazer e o valor — o valor é confirmado no chat antes do pagamento. Depois, pague com Pix, envie o comprovante e receba o mapa detalhado da sua placa.</p></details>
+<details><summary>Quantas perguntas estão incluídas no mapa detalhado?</summary><p>O mapa inclui até 3 perguntas de acompanhamento pelo chat sobre aquela placa. Dúvidas além dessas 3 perguntas, ou sobre outra placa, são um novo pedido.</p></details>
 <details><summary>Tem garantia?</summary><p>Se o conteúdo não for liberado após a conferência do pagamento, fale com o suporte no chat desta página que resolvemos ou devolvemos o valor pago.</p></details>
 </section>
 </main>
@@ -171,6 +221,22 @@ const reply=()=>{add('chat1','Obrigado! '+(n?'Nome: '+n+'. ':'Informe seu nome c
 status.textContent='Comprovante recebido. Aguardando conferência do pagamento.'};
 if(f){const r=new FileReader();r.onload=()=>{add('chat1','Comprovante enviado.','me',r.result);reply()};r.readAsDataURL(f)}else reply();
 msg1.value=''}
+let orderImageData='';
+function previewOrderFile(input){const f=input.files[0],box=document.getElementById('orderPreview'),img=document.getElementById('orderPreviewImg'),label=document.getElementById('orderFileName');orderImageData='';
+if(!f){box.classList.add('hidden');img.removeAttribute('src');label.textContent='';return}
+label.textContent='Arquivo anexado: '+f.name;box.classList.remove('hidden');
+if(f.type.indexOf('image/')===0){const r=new FileReader();r.onload=()=>{orderImageData=r.result;img.src=r.result;img.classList.remove('hidden')};r.readAsDataURL(f)}
+else{img.removeAttribute('src');img.classList.add('hidden');label.textContent='Arquivo anexado: '+f.name+' (a prévia aparece para imagens; o nome do arquivo vai junto no chat)'}}
+function sendCustomOrder(){const n=document.getElementById('orderName').value.trim(),model=document.getElementById('orderModel').value.trim(),type=document.getElementById('orderType').value,symptom=document.getElementById('orderSymptom').value.trim(),f=document.getElementById('orderFile').files[0];
+const missing=!n?'orderName':!model?'orderModel':!type?'orderType':!symptom?'orderSymptom':'';
+if(missing){alert('Preencha nome, modelo da placa, tipo de placa e defeito/sintoma para enviar o pedido.');document.getElementById(missing).focus();return}
+const text='Pedido de mapa detalhado da minha placa\nNome: '+n+'\nModelo da placa: '+model+'\nTipo de placa: '+type+'\nDefeito/sintoma: '+symptom+(f?'\nFoto/esquema anexado: '+f.name:'\nFoto/esquema: não anexado neste envio');
+const dispatch=img=>{add('chat2',text,'me',img||undefined);
+setTimeout(()=>add('chat2','Pedido recebido! Vamos analisar a foto ou o esquema e confirmar por aqui se dá pra fazer e o valor do mapa. O valor é confirmado no chat antes do pagamento — não pague antes dessa confirmação. O mapa inclui até 3 perguntas de acompanhamento pelo chat sobre essa placa; dúvidas além disso ou outra placa são um novo pedido.','bot'),400);
+document.getElementById('orderStatus').textContent='Pedido enviado para o chat de suporte abaixo. Aguarde a confirmação se dá pra fazer e o valor.';
+document.getElementById('suporte').scrollIntoView({behavior:'smooth'})};
+if(f&&f.type.indexOf('image/')===0&&!orderImageData){const r=new FileReader();r.onload=()=>{orderImageData=r.result;dispatch(r.result)};r.readAsDataURL(f)}
+else dispatch(orderImageData)}
 function ask(){const q=msg2.value.trim();if(!q)return;add('chat2',q,'me');msg2.value='';const a='Boa pergunta! O detalhe de cada setor e a triagem por sintoma estão na ficha completa do modelo. Se você já comprou, informe o modelo da placa e o sintoma que o suporte responde por aqui. Se ainda não comprou, veja a amostra e os planos nesta página.';setTimeout(()=>add('chat2',a,'bot'),400)}
 try{const s=JSON.parse(localStorage.getItem('loja-mapas')||'null');
 if(s){chat1.innerHTML=s.c1||'';chat2.innerHTML=s.c2||'';}}catch(e){}
