@@ -294,12 +294,96 @@ function add(id,text,who,img){const c=document.getElementById(id),d=document.cre
 const cli=who==='me'?getClient():null;if(cli){const w=document.createElement('div');w.className='msgwho';w.textContent=cli.name;d.appendChild(w)}
 if(img){const i=document.createElement('img');i.src=img;d.appendChild(i)}const s=document.createElement('div');s.textContent=text;d.appendChild(s);
 c.appendChild(d);c.scrollTop=c.scrollHeight;save()}
+
+// ===== Chat Nostr de verdade (kind 4, NIP-04 cifrado) =====
+const LOJA_PUB='efd952d6c0e0156ecf78144fa3daab4dde301e05619e787b76d9a377fd56d257';
+const RELAYS=['wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.damus.io'];
+const _P=(1n<<256n)-0x1000003d1n,_N=0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+const _G=[0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n,0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n];
+const _mod=(a,m)=>((a%m)+m)%m;
+function _inv(a,m){let r=1n,b=_mod(a,m),e=m-2n;while(e>0n){if(e&1n)r=r*b%m;b=b*b%m;e>>=1n}return r}
+function _padd(a,b){if(!a)return b;if(!b)return a;const[x1,y1]=a,[x2,y2]=b;if(x1===x2&&_mod(y1+y2,_P)===0n)return null;const m=a===b?_mod(3n*x1*x1*_inv(2n*y1,_P),_P):_mod((y2-y1)*_inv(x2-x1,_P),_P);const x3=_mod(m*m-x1-x2,_P);return[x3,_mod(m*(x1-x3)-y1,_P)]}
+function _pmul(k,pt){let r=null;pt=pt||_G;while(k>0n){if(k&1n)r=_padd(r,pt);pt=_padd(pt,pt);k>>=1n}return r}
+function _liftX(x){const y2=_mod(x*x*x+7n,_P);let y=1n,b=( _P+1n)/4n,base=y2;while(b>0n){if(b&1n)y=y*base%_P;base=base*base%_P;b>>=1n}return[x,y%2n===0n?y:_P-y]}
+const _hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const _bytes=h=>Uint8Array.from(h.match(/../g).map(x=>parseInt(x,16)));
+const _b32=n=>_bytes(n.toString(16).padStart(64,'0'));
+async function _sha(b){return new Uint8Array(await crypto.subtle.digest('SHA-256',b))}
+async function _tagged(tag,msg){const t=await _sha(new TextEncoder().encode(tag));const buf=new Uint8Array(t.length*2+msg.length);buf.set(t);buf.set(t,t.length);buf.set(msg,t.length*2);return _sha(buf)}
+function clientKey(){let k=localStorage.getItem('mapas-nostr-cliente');if(!k||!/^[0-9a-f]{64}$/.test(k)){k=_hex(crypto.getRandomValues(new Uint8Array(32)));localStorage.setItem('mapas-nostr-cliente',k)}return k}
+function clientPub(){return _pmul(BigInt('0x'+clientKey()))[0].toString(16).padStart(64,'0')}
+async function _schnorr(sec,msg){const d0=BigInt('0x'+sec),pt=_pmul(d0),d=pt[1]%2n===0n?d0:_N-d0;
+const aux=crypto.getRandomValues(new Uint8Array(32)),ah=await _tagged('BIP0340/aux',aux);
+const t=_b32(d).map((v,i)=>v^ah[i]);const nb=new Uint8Array(96);nb.set(t);nb.set(_b32(pt[0]),32);nb.set(msg,64);
+let k0=BigInt('0x'+_hex(await _tagged('BIP0340/nonce',nb)))%_N;const r=_pmul(k0),k=r[1]%2n===0n?k0:_N-k0;
+const cb=new Uint8Array(96);cb.set(_b32(r[0]));cb.set(_b32(pt[0]),32);cb.set(msg,64);
+const e=BigInt('0x'+_hex(await _tagged('BIP0340/challenge',cb)))%_N;
+return _hex(_b32(r[0]))+_hex(_b32((k+e*d)%_N))}
+async function _shared(sec,pub){return _b32(_pmul(BigInt('0x'+sec),_liftX(BigInt('0x'+pub)))[0])}
+const _b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+async function nip04Enc(sec,pub,text){const iv=crypto.getRandomValues(new Uint8Array(16));
+const key=await crypto.subtle.importKey('raw',await _shared(sec,pub),{name:'AES-CBC'},false,['encrypt']);
+const ct=await crypto.subtle.encrypt({name:'AES-CBC',iv},key,new TextEncoder().encode(text));
+return _b64(ct)+'?iv='+_b64(iv)}
+async function nip04Dec(sec,pub,content){const[ct,iv]=content.split('?iv=');
+const key=await crypto.subtle.importKey('raw',await _shared(sec,pub),{name:'AES-CBC'},false,['decrypt']);
+const pt=await crypto.subtle.decrypt({name:'AES-CBC',iv:Uint8Array.from(atob(iv),c=>c.charCodeAt(0))},key,Uint8Array.from(atob(ct),c=>c.charCodeAt(0)));
+return new TextDecoder().decode(pt)}
+async function nostrSend(text,topico){
+  const sec=clientKey(),pub=clientPub();
+  const content=await nip04Enc(sec,LOJA_PUB,text);
+  const ev={pubkey:pub,created_at:Math.floor(Date.now()/1000),kind:4,tags:[['p',LOJA_PUB],['t',topico]],content};
+  const ser=JSON.stringify([0,pub,ev.created_at,4,ev.tags,content]);
+  ev.id=_hex(await _sha(new TextEncoder().encode(ser)));
+  ev.sig=await _schnorr(sec,_bytes(ev.id));
+  let ok=0;
+  await Promise.all(RELAYS.map(u=>new Promise(res=>{
+    let done=false;const fin=v=>{if(!done){done=true;if(v)ok++;res()}};
+    try{const ws=new WebSocket(u);const to=setTimeout(()=>{try{ws.close()}catch(e){}fin(false)},8000);
+      ws.onopen=()=>ws.send(JSON.stringify(['EVENT',ev]));
+      ws.onmessage=m=>{try{const d=JSON.parse(m.data);if(d[0]==='OK'&&d[1]===ev.id){clearTimeout(to);ws.close();fin(!!d[2])}}catch(e){}};
+      ws.onerror=()=>{clearTimeout(to);fin(false)};
+    }catch(e){fin(false)}
+  })));
+  return ok;
+}
+const _seenReplies=new Set(JSON.parse(localStorage.getItem('mapas-nostr-vistos')||'[]'));
+function nostrListen(){
+  const sec=clientKey(),pub=clientPub();
+  RELAYS.forEach(u=>{try{
+    const ws=new WebSocket(u);
+    ws.onopen=()=>ws.send(JSON.stringify(['REQ','loja-resp',{kinds:[4],authors:[LOJA_PUB],'#p':[pub],since:Math.floor(Date.now()/1000)-2592000}]));
+    ws.onmessage=async m=>{try{const d=JSON.parse(m.data);if(d[0]!=='EVENT')return;const ev=d[2];
+      if(_seenReplies.has(ev.id))return;_seenReplies.add(ev.id);
+      localStorage.setItem('mapas-nostr-vistos',JSON.stringify([..._seenReplies].slice(-200)));
+      const text=await nip04Dec(sec,LOJA_PUB,ev.content);
+      const top=(ev.tags.find(t=>t[0]==='t')||[])[1];
+      add(top==='comprovante'?'chat1':'chat2',text,'bot');
+    }catch(e){}};
+    ws.onclose=()=>setTimeout(()=>nostrListen(),30000);
+  }catch(e){}});
+}
+async function shrinkImage(file){
+  const url=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)});
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  const scale=Math.min(1,900/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(img.width*scale);cv.height=Math.round(img.height*scale);
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  return cv.toDataURL('image/jpeg',0.72);
+}
+function clientHeader(c){return 'Cliente: '+c.name+' <'+c.email+'> código '+c.code+' cidade '+c.city+'/'+c.uf+'\n'}
+
 function save(){try{localStorage.setItem('loja-mapas',JSON.stringify({c1:chat1.innerHTML,c2:chat2.innerHTML}))}catch(e){}}
-function sendReceipt(){if(!requireClient('enviar o comprovante'))return;const c=getClient(),n=c.name,v=document.getElementById('val').value.trim(),m=document.getElementById('msg1').value.trim(),f=document.getElementById('file').files[0];
-if(m)add('chat1',m,'me');
-const reply=()=>{add('chat1','Obrigado! '+(n?'Nome: '+n+'. ':'Informe seu nome completo, por favor. ')+(v?'Valor: R$ '+v+'. ':'Informe o valor pago, por favor. ')+'Recebemos suas informações e vamos conferir o pagamento. Assim que estiver confirmado, o acesso ao material será entregue e avisaremos por aqui.','bot');
-document.getElementById('status').textContent='Comprovante recebido, '+c.name.split(' ')[0]+'. Aguardando conferência do pagamento.'};
-if(f){const r=new FileReader();r.onload=()=>{add('chat1','Comprovante enviado.','me',r.result);reply()};r.readAsDataURL(f)}else reply();
+async function sendReceipt(){if(!requireClient('enviar o comprovante'))return;const c=getClient(),v=document.getElementById('val').value.trim(),m=document.getElementById('msg1').value.trim(),f=document.getElementById('file').files[0];
+if(!v&&!m&&!f){alert('Informe o valor pago e anexe a foto do comprovante.');return}
+let anexo='';
+if(f){try{anexo=await shrinkImage(f)}catch(e){alert('Não consegui ler essa imagem. Tente outra foto do comprovante.');return}
+if(anexo.length>120000){alert('A foto ficou grande demais pro chat. Tire uma foto mais de perto do comprovante ou reduza a imagem e tente de novo.');return}}
+const text=clientHeader(c)+'Comprovante de pagamento'+(v?'\nValor pago: R$ '+v:'')+(m?'\nMensagem: '+m:'')+(anexo?'\n[anexo-imagem '+anexo+']':'');
+add('chat1',(m||'Comprovante enviado.')+(v?' (R$ '+v+')':''),'me',anexo||undefined);
+document.getElementById('status').textContent='Enviando pelo chat seguro...';
+const ok=await nostrSend(text,'comprovante');
+document.getElementById('status').textContent=ok?('Comprovante recebido, '+c.name.split(' ')[0]+'. Aguardando conferência do pagamento — avisaremos por aqui.'):'Não consegui enviar agora. Confira sua internet e tente de novo.';
 document.getElementById('msg1').value=''}
 let orderImageData='';
 function previewOrderFile(input){const f=input.files[0],box=document.getElementById('orderPreview'),img=document.getElementById('orderPreviewImg'),label=document.getElementById('orderFileName');orderImageData='';
@@ -311,17 +395,24 @@ function sendCustomOrder(){if(!requireClient('pedir um mapa'))return;const c=get
 const missing=!n?'orderName':!model?'orderModel':!type?'orderType':!symptom?'orderSymptom':'';
 if(missing){alert('Preencha nome, modelo da placa, tipo de placa e defeito/sintoma para enviar o pedido.');document.getElementById(missing).focus();return}
 const text='Pedido de mapa detalhado da minha placa\nNome: '+n+'\nE-mail: '+email+'\nCódigo de acesso: '+c.code+'\nCidade/UF: '+c.city+'/'+c.uf+'\nModelo da placa: '+model+'\nTipo de placa: '+type+'\nDefeito/sintoma: '+symptom+(f?'\nFoto/esquema anexado: '+f.name:'\nFoto/esquema: não anexado neste envio');
-const dispatch=img=>{recordOrder({email:email,model:model,type:type,symptom:symptom,file:f?f.name:'',date:new Date().toISOString()});add('chat2',text,'me',img||undefined);
-setTimeout(()=>add('chat2','Pedido recebido! Vamos analisar a foto ou o esquema e confirmar por aqui se dá pra fazer e o valor do mapa. O valor é confirmado no chat antes do pagamento — não pague antes dessa confirmação. O mapa inclui até 3 perguntas de acompanhamento pelo chat sobre essa placa; dúvidas além disso ou outra placa são um novo pedido.','bot'),400);
-document.getElementById('orderStatus').textContent='Pedido enviado para o chat de suporte abaixo. Aguarde a confirmação se dá pra fazer e o valor.';
+const dispatch=async img=>{recordOrder({email:email,model:model,type:type,symptom:symptom,file:f?f.name:'',date:new Date().toISOString()});add('chat2',text,'me',img||undefined);
+let anexo='';
+if(img){try{anexo=await shrinkImage(f)}catch(e){anexo=''}}
+if(anexo&&anexo.length>120000){document.getElementById('orderStatus').textContent='A foto ficou grande demais pro chat. Envie uma foto menor ou mais de perto da placa.';return}
+document.getElementById('orderStatus').textContent='Enviando pedido pelo chat seguro...';
+const ok=await nostrSend(clientHeader(c)+text+(anexo?'\n[anexo-imagem '+anexo+']':''),'pedido');
+document.getElementById('orderStatus').textContent=ok?'Pedido enviado! Aguarde a confirmação se dá pra fazer e o valor — respondemos no chat abaixo. Não pague antes dessa confirmação. O mapa inclui até 3 perguntas de acompanhamento pelo chat sobre essa placa.':'Não consegui enviar agora. Confira sua internet e tente de novo.';
 document.getElementById('suporte').scrollIntoView({behavior:'smooth'})};
 if(f&&f.type.indexOf('image/')===0&&!orderImageData){const r=new FileReader();r.onload=()=>{orderImageData=r.result;dispatch(r.result)};r.readAsDataURL(f)}
 else dispatch(orderImageData)}
-function ask(){if(!requireClient('falar no chat'))return;const q=document.getElementById('msg2').value.trim();if(!q)return;add('chat2',q,'me');document.getElementById('msg2').value='';const a='Boa pergunta! O detalhe de cada setor e a triagem por sintoma estão na ficha completa do modelo. Se você já comprou, informe o modelo da placa e o sintoma que o suporte responde por aqui. Se ainda não comprou, veja a amostra e os planos nesta página.';setTimeout(()=>add('chat2',a,'bot'),400)}
+async function ask(){if(!requireClient('falar no chat'))return;const c=getClient(),q=document.getElementById('msg2').value.trim();if(!q)return;add('chat2',q,'me');document.getElementById('msg2').value='';
+const ok=await nostrSend(clientHeader(c)+'Dúvida: '+q,'suporte');
+if(!ok)add('chat2','Não consegui enviar agora. Confira sua internet e tente de novo.','bot')}
 try{const s=JSON.parse(localStorage.getItem('loja-mapas')||'null');
 if(s){chat1.innerHTML=s.c1||'';chat2.innerHTML=s.c2||'';}}catch(e){}
 if(!chat1.innerHTML)add('chat1','Olá! Seja bem-vindo. Após o pagamento via Pix, envie seu nome, o valor pago e a foto do comprovante por aqui para receber o acesso.','bot');
 if(!chat2.innerHTML)add('chat2','Olá! Dúvida sobre as fichas, os planos ou uma placa do catálogo? Pergunte aqui.','bot');
+nostrListen();
 
 const BOARDS=[
 {n:'IPMH81G1 REV 2.0',c:'desktop',d:'Desktop Intel H81 — ficha completa com foto real',ok:1},
